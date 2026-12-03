@@ -1,6 +1,7 @@
 /* globals describe */
 /* globals it */
 /* globals beforeEach */
+/* globals afterEach */
 
 const expect = require('chai').expect;
 const fs = require('fs');
@@ -81,7 +82,7 @@ describe('.scan()', function() {
     expect(files[4].errors).to.be.an('array').that.is.empty;
   });
 
-  it('should handle errors loading files from a directory', async function() {
+  it('should only use the directive on a bundle\'s last non-blank line', async function() {
     const options = {
       targetPath: './test/fixtures/builds/angular9',
       sources: true
@@ -124,10 +125,11 @@ describe('.scan()', function() {
     expect(files[7].sourceMappingURL).to.be.true;
     expect(files[7].errors).to.be.an('array').that.is.empty;
 
+    // vendor-es2015.js ends without a directive of its own. The ones above its last line come from
+    // the files concatenated into it, so none of them names its map.
     expect(files[8].fileName).to.have.string('vendor-es2015.js');
-    expect(files[8].sourceMappingURL).to.be.true;
-    expect(files[8].errors.length).to.equal(1);
-    expect(files[8].errors[0].error).to.have.string('Error parsing map file');
+    expect(files[8].sourceMappingURL).to.be.false;
+    expect(files[8].errors).to.be.an('array').that.is.empty;
 
     expect(files[9].fileName).to.have.string('vendor-es5.js');
     expect(files[9].sourceMappingURL).to.be.true;
@@ -351,5 +353,66 @@ describe('.scan()', function() {
 
     expect(files[0].errors[0].error).to.have.string('Error parsing map file:');
     expect(files[1].errors[0].error).to.have.string('Error parsing map file: "sources" is a required argument');
+  });
+});
+
+describe('.parseMapPath()', function() {
+  let tmpDir;
+
+  beforeEach(function() {
+    global.output = new Output({verbose: false});
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rollbar-cli-'));
+  });
+
+  afterEach(function() {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  function parse(contents) {
+    const filePath = path.join(tmpDir, 'bundle.js');
+    fs.writeFileSync(filePath, contents);
+    return new Scanner({ targetPath: filePath }).parseMapPath(filePath);
+  }
+
+  it('should return the directive on the last line', function() {
+    expect(parse('App();\n//# sourceMappingURL=bundle.js.map')).to.equal('bundle.js.map');
+  });
+
+  it('should skip blank lines after the directive', function() {
+    expect(parse('App();\n//# sourceMappingURL=bundle.js.map\n\n  \n\t\n')).to.equal('bundle.js.map');
+  });
+
+  it('should skip blank lines after the directive in a CRLF file', function() {
+    expect(parse('App();\r\n//# sourceMappingURL=bundle.js.map\r\n\r\n  \r\n')).to.equal('bundle.js.map');
+  });
+
+  it('should not match a directive above the last non-blank line', function() {
+    // e.g. a bundle with another file, and that file's directive, concatenated into it.
+    const contents = 'lib();\n//# sourceMappingURL=lib.js.map\nApp();\n\n';
+    expect(parse(contents)).to.be.undefined;
+  });
+
+  it('should not match a file without a directive', function() {
+    expect(parse('App();\n')).to.be.undefined;
+  });
+
+  it('should not match an empty file', function() {
+    expect(parse('')).to.be.undefined;
+  });
+
+  it('should fall back to the adjacent map of a React Native bundle', async function() {
+    // The earlier directive is not this bundle's, so the map next to the bundle is used.
+    const bundlePath = path.join(tmpDir, 'main.jsbundle');
+    fs.writeFileSync(bundlePath, 'lib();\n//# sourceMappingURL=lib.js.map\nApp();\n');
+    fs.copyFileSync('test/fixtures/builds/react-native/ios/main.jsbundle.map', bundlePath + '.map');
+
+    const scanner = new Scanner({ targetPath: bundlePath });
+    await scanner.scan();
+    const files = scanner.mappedFiles();
+
+    expect(files.length).to.equal(1);
+    expect(files[0].sourceMappingURL).to.be.false;
+    expect(files[0].mappedFile).to.equal(bundlePath + '.map');
+    expect(files[0].validated).to.be.true;
   });
 });

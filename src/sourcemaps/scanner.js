@@ -265,12 +265,14 @@ class Scanner {
   parseMapPath(path) {
     const regex = /^\s*\/\/#\s*sourceMappingURL\s*=\s*(.+)\s*$/;
     const data = fs.readFileSync(path).toString();
-    const lines = data.split('\n').reverse();
+    const lines = data.split('\n');
 
-    for (const line of lines) {
-      const matched = line.match(regex);
-      if (matched) {
-        return matched[1];
+    // Only the last non-blank line can name this file's map. A directive further up comes from
+    // a file concatenated into this one, and names that file's map.
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (lines[i].trim()) {
+        const matched = lines[i].match(regex);
+        return matched ? matched[1] : undefined;
       }
     }
   }

@@ -51,7 +51,8 @@ Some of these options are required and must be specified for a successful upload
 
 `path`: Absolute or relative path to a build directory, a single bundle file, or a
 single source map file. The directory is scanned recursively for `.js`, `.jsbundle` and `.bundle`
-files, and each file's map is found through its `sourceMappingURL` directive. React Native
+files, and each file's map is found through the `sourceMappingURL` directive on its last
+non-blank line. React Native
 bundles (`.jsbundle`, `.bundle`) without a directive, such as Hermes bytecode, use the
 `<bundle>.map` file next to them. A `.map` file is uploaded for the bundle it is named after,
 so `main.jsbundle.map` is uploaded for `main.jsbundle`. A source map with any other name, such
