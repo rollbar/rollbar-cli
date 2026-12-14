@@ -221,7 +221,11 @@ class Scanner {
     const globPath = path.join(this.targetPath, BUNDLE_GLOB);
     const outFiles = [];
 
-    const files = glob.sync(globPath, { nodir: true });
+    // glob 7 returned matches sorted; newer glob doesn't, so sort the same way it did.
+    // windowsPathsNoEscape keeps path.join's backslashes as separators, not escapes.
+    const files = glob
+      .globSync(globPath, { nodir: true, windowsPathsNoEscape: true })
+      .sort((a, b) => a.localeCompare(b, 'en'));
     for (const filename of files) {
       outFiles.push(this.initFile(filename));
     }

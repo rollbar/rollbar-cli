@@ -14,7 +14,7 @@
     "axios": "1.20.0",
     "chalk": "^4.1.0",
     "form-data": "^3.0.0",
-    "glob": "^7.1.6",
+    "glob": "^14.0.6",
     "source-map": "^0.7.3",
     "yargs": "^15.4.1"
   },
@@ -28,8 +28,18 @@
   "overrides": {
     "mocha": {
       "serialize-javascript": "^7.0.5",
-      "diff": "^8.0.3"
-    }
+      "diff": "^8.0.3",
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.8"
+    },
+    "test-exclude": {
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.8"
+    },
+    "rimraf": {
+      "glob": "^14.0.6"
+    },
+    "cross-spawn": "^7.1.2"
   },
   "description": "![build](https://github.com/rollbar/rollbar-cli/workflows/Node.js%20CI/badge.svg)",
   "main": "index.js",
